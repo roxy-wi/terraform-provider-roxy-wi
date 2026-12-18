@@ -68,13 +68,13 @@ func readGroupByID(ctx context.Context, d *schema.ResourceData, client *Client, 
 	}
 
 	if name, ok := result[NameField].(string); ok {
-		if err := d.Set(NameField, name); err != nil {
+		if err := d.Set(NameField, unquoteAPIString(name)); err != nil {
 			return diag.Errorf("set group name: %v", err)
 		}
 	}
 
 	if description, ok := result[DescriptionField].(string); ok {
-		if err := d.Set(DescriptionField, description); err != nil {
+		if err := d.Set(DescriptionField, unquoteAPIString(description)); err != nil {
 			return diag.Errorf("set group description: %v", err)
 		}
 	}
@@ -96,15 +96,15 @@ func readGroupByName(ctx context.Context, d *schema.ResourceData, client *Client
 	}
 
 	for _, group := range groups {
-		if groupName, ok := group[NameField].(string); ok && groupName == name {
+		if groupName, ok := group[NameField].(string); ok && unquoteAPIString(groupName) == name {
 			if id, ok := group["group_id"].(float64); ok {
 				d.SetId(fmt.Sprintf("%d", int(id)))
-				if err := d.Set(NameField, groupName); err != nil {
+				if err := d.Set(NameField, name); err != nil {
 					return diag.Errorf("set group name: %v", err)
 				}
 
 				if description, ok := group[DescriptionField].(string); ok {
-					if err := d.Set(DescriptionField, description); err != nil {
+					if err := d.Set(DescriptionField, unquoteAPIString(description)); err != nil {
 						return diag.Errorf("set group description: %v", err)
 					}
 				}

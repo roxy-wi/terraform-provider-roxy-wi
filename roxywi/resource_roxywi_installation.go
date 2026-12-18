@@ -115,12 +115,12 @@ func resourceServiceInstallationCreate(ctx context.Context, d *schema.ResourceDa
 
 	var result map[string]interface{}
 	if err := json.Unmarshal(resp, &result); err != nil {
-		return diag.Errorf("unexpected response format, could not unmarshal: %s", string(resp))
+		return diag.FromErr(err)
 	}
 
 	id, ok := result["id"].(string)
 	if !ok {
-		return diag.Errorf("unable to find ID in response: %v", result)
+		return diag.Errorf("missing installation ID in response")
 	}
 	d.SetId(id)
 
@@ -158,6 +158,8 @@ func resourceServiceInstallationUpdate(ctx context.Context, d *schema.ResourceDa
 	}
 
 	url := fmt.Sprintf("/api/service/%s/%d/install", service, serverID)
+	// Keep the previous Tools settings until the write and any task succeed.
+	d.Partial(true)
 	resp, err := client.doRequest(ctx, http.MethodPut, url, payload)
 	if err != nil {
 		return diag.FromErr(err)
@@ -165,34 +167,30 @@ func resourceServiceInstallationUpdate(ctx context.Context, d *schema.ResourceDa
 
 	var result map[string]interface{}
 	if err := json.Unmarshal(resp, &result); err != nil {
-		return diag.Errorf("unexpected response format, could not unmarshal: %s", string(resp))
+		return diag.FromErr(err)
 	}
 
 	id, ok := result["id"].(string)
 	if !ok {
-		return diag.Errorf("unable to find ID in response: %v", result)
+		return diag.Errorf("missing installation ID in response")
 	}
-	d.SetId(id)
-
+	if id != d.Id() {
+		return diag.Errorf("installation update returned a different ID")
+	}
 	if err := client.waitForTasks(ctx, resp); err != nil {
 		return diag.FromErr(err)
 	}
+	d.Partial(false)
 	return resourceServiceInstallationRead(ctx, d, m)
 }
 
 func resourceServiceInstallationRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	client := m.(*Config).Client
 
-	// Получаем идентификатор ресурса
-	fullID := d.Id()
-	parts := strings.Split(fullID, "-")
-	if len(parts) < 2 {
-		return diag.Errorf("expected ID in the format 'resourceID-serverID', got: %s", fullID)
+	id, service, ok := strings.Cut(d.Id(), "-")
+	if !ok || id == "" || service == "" {
+		return diag.Errorf("expected ID in the format 'serverID-service'")
 	}
-
-	// Используем первую часть как идентификатор ресурса
-	id := parts[0]
-	service := parts[1]
 
 	url := fmt.Sprintf("/api/service/%s/%s/install", service, id)
 	resp, err := client.doRequest(ctx, http.MethodGet, url, nil)
@@ -202,25 +200,9 @@ func resourceServiceInstallationRead(ctx context.Context, d *schema.ResourceData
 
 	var result map[string]interface{}
 	if err := json.Unmarshal(resp, &result); err != nil {
-		return diag.Errorf("unexpected response format, could not unmarshal: %s", string(resp))
+		return diag.FromErr(err)
 	}
 
-	autoStart, err := apiBool(result, AutoStart)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-	checker, err := apiBool(result, Checker)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-	metrics, err := apiBool(result, Metrics)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-	docker, err := apiBool(result, Docker)
-	if err != nil {
-		return diag.FromErr(err)
-	}
 	serverID, err := apiInt(result, ServerField)
 	if err != nil {
 		return diag.FromErr(err)
@@ -230,17 +212,22 @@ func resourceServiceInstallationRead(ctx context.Context, d *schema.ResourceData
 		return diag.FromErr(err)
 	}
 
-	if err := d.Set(AutoStart, autoStart); err != nil {
-		return diag.Errorf("set Terraform state: %v", err)
+	if fmt.Sprint(serverID) != id || serviceName != service {
+		return diag.Errorf("installation response does not match server ID and service")
 	}
-	if err := d.Set(Checker, checker); err != nil {
-		return diag.Errorf("set Terraform state: %v", err)
-	}
-	if err := d.Set(Metrics, metrics); err != nil {
-		return diag.Errorf("set Terraform state: %v", err)
-	}
-	if err := d.Set(Docker, docker); err != nil {
-		return diag.Errorf("set Terraform state: %v", err)
+
+	// Keepalived reports process status without the Tools settings in Roxy-WI 10.x.
+	for _, field := range []string{AutoStart, Checker, Metrics, Docker} {
+		if _, present := result[field]; !present && service == "keepalived" {
+			continue
+		}
+		value, err := apiBool(result, field)
+		if err != nil {
+			return diag.FromErr(err)
+		}
+		if err := d.Set(field, value); err != nil {
+			return diag.Errorf("set Terraform state: %v", err)
+		}
 	}
 	if err := d.Set(ServerField, serverID); err != nil {
 		return diag.Errorf("set Terraform state: %v", err)

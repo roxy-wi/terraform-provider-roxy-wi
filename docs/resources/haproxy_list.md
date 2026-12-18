@@ -40,15 +40,14 @@ EOF
 ### Required
 
 - `color` (String) The white or black list. Available: white, black.
-- `content` (String) The content of the list whit `
-` separator.
+- `content` (String) List entries separated by newlines.
 - `name` (String) Name of the List.
 - `server_ip` (String) The IP of the server to deploy to.
 
 ### Optional
 
 - `action` (String) What action should be taken after changing the config. Available: save, reload, restart.
-- `haproxy_list_id` (Number) The ID of the haproxy_list to deploy to. Only for superAdmin role.
+- `group_id` (Number) Group that owns the list. Defaults to the active group.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
@@ -66,17 +65,17 @@ Optional:
 
 ## Import
 
-In Terraform v1.7.0 and later, use an import block to import Group. For example:
+Use `group_id-color-list_name.lst|server_ip` to import a list with its deployment target. Roxy-WI 10.x does not return the target during refresh. The legacy ID without `|server_ip` still works. Apply the configuration with `server_ip` before deleting a list imported with the legacy ID.
 
 ```terraform
 import {
   to = roxywi_haproxy_list.example
-  id = "<group_id>-<color>-<list_name>.lst"
+  id = "1-white-example.lst|127.0.0.1"
 }
 ```
 
-Using terraform import, import Group can be imported using the `id`, e.g. For example:
+Quote the import ID in the shell to preserve the pipe character.
 
 ```shell
-% terraform import roxywi_haproxy_list.example 1-white-example.lst
+% terraform import roxywi_haproxy_list.example '1-white-example.lst|127.0.0.1'
 ```

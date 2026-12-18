@@ -147,7 +147,10 @@ func resourceHaClusterVipRead(ctx context.Context, d *schema.ResourceData, m int
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	serversResult := parseServersResult(servers)
+	serversResult, err := parseServersResult(servers)
+	if err != nil {
+		return diag.FromErr(err)
+	}
 
 	clusterIDValue, err := strconv.Atoi(clusterId)
 	if err != nil {

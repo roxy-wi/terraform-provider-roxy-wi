@@ -1,17 +1,5 @@
 # Roxy-WI Provider Examples
 
-This directory contains a set of examples of using various Roxy-WI services with
-Terraform. The examples each have their own README containing more details
-on what the example does.
+These snippets illustrate individual resources, data sources and imports. Copy the desired block into a new Terraform directory with the [provider configuration](../README.md#using-the-provider). Keep one provider block and declare `source = "roxy-wi/roxy-wi"` under the local name `roxywi`.
 
-To run any example, clone the repository and run `terraform apply` within
-the example's own directory.
-
-For example:
-
-```console
-% git clone https://github.com/roxy-wi/terraform-provider-roxy-wi.git
-% cd terraform-provider-aws/examples/group
-% terraform apply
-...
-```
+Set your environment variables, replace sample IDs and addresses, then run `terraform init`, `terraform validate` and `terraform plan`. Include an import block only when managing an existing object. Review the plan before applying it.

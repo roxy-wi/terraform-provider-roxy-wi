@@ -12,7 +12,7 @@ import (
 
 func TestResourceGroupLifecycle(t *testing.T) {
 	var mu sync.Mutex
-	group := map[string]interface{}{NameField: "edge", DescriptionField: "Edge servers"}
+	group := map[string]interface{}{NameField: "edge", DescriptionField: "'Edge servers'"}
 	var methods []string
 
 	config := newTestConfig(t, func(w http.ResponseWriter, r *http.Request) {
@@ -44,6 +44,9 @@ func TestResourceGroupLifecycle(t *testing.T) {
 				return
 			}
 			group[NameField] = payload[NameField]
+			if payload[DescriptionField] != "Edge servers" {
+				t.Error("rename dropped or changed the existing group description")
+			}
 			if description, ok := payload[DescriptionField]; ok {
 				group[DescriptionField] = description
 			}
@@ -63,8 +66,8 @@ func TestResourceGroupLifecycle(t *testing.T) {
 	if diagnostics := resourceGroupCreate(context.Background(), d, config); diagnostics.HasError() {
 		t.Fatalf("create returned diagnostics: %v", diagnostics)
 	}
-	if d.Id() != "12" {
-		t.Fatalf("unexpected group ID %q", d.Id())
+	if d.Id() != "12" || d.Get(DescriptionField) != "Edge servers" {
+		t.Fatal("unexpected group ID or quoted description")
 	}
 
 	if err := d.Set(NameField, "edge-updated"); err != nil {

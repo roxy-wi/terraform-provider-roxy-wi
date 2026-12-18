@@ -6,7 +6,7 @@ Manage Roxy-WI servers, service configurations, HA clusters, backups and Let's E
 ## Requirements
 
 - [Terraform](https://www.terraform.io/downloads.html) v1.7.0+
-- Go 1.26.10+ (to build the provider)
+- Go 1.26.12+ (to build the provider)
 
 ## Building The Provider
 
@@ -15,31 +15,41 @@ Clone the repository and build the provider using the Go toolchain:
 ```sh
 git clone https://github.com/roxy-wi/terraform-provider-roxy-wi.git
 cd terraform-provider-roxy-wi
-go build -o terraform-provider-roxywi
+go build -o terraform-provider-roxy-wi
 ```
 
 ## Installing The Provider
 
-Move the binary into the Terraform plugins directory:
+For a local Linux amd64 build, move the binary into the Terraform plugins directory.
 
 ```sh
-VERSION=1.7.0
-PLUGIN_DIR="$HOME/.terraform.d/plugins/registry.terraform.io/Roxy-wi/roxywi/${VERSION}/linux_amd64"
+VERSION=0.0.0-dev
+PLUGIN_DIR="$HOME/.terraform.d/plugins/registry.terraform.io/roxy-wi/roxy-wi/${VERSION}/linux_amd64"
 mkdir -p "$PLUGIN_DIR"
-mv terraform-provider-roxywi "$PLUGIN_DIR/"
+mv terraform-provider-roxy-wi "$PLUGIN_DIR/terraform-provider-roxy-wi_v${VERSION}"
 ```
 
 ## Using The Provider
 
-To use the provider, include it in your Terraform configuration:
+Set `ROXYWI_BASE_URL`, `ROXYWI_USERNAME` and `ROXYWI_PASSWORD` in your environment. Use the local name `roxywi` for the registry provider. For the local build above, add `version = "0.0.0-dev"` next to `source`.
 
 ```hcl
-provider "roxywi" {
-  base_url = "https://demo.roxy-wi.org/"
-  login    = "your-login"
-  password = "your-password"
+terraform {
+  required_providers {
+    roxywi = {
+      source = "roxy-wi/roxy-wi"
+    }
+  }
 }
+
+provider "roxywi" {}
 ```
+
+## Roxy-WI 10.x
+
+- Roxy-WI 10.1 requires SSH host key confirmation when registering a physical server or changing its SSH endpoint. Set [`ssh_host_key_fingerprint`](docs/resources/server.md) to the OpenSSH SHA256 fingerprint obtained through a trusted channel. Existing configurations remain valid on APIs that do not request confirmation.
+- [HAProxy lists](docs/resources/haproxy_list.md) retain their target and action after refresh. Include the server address when importing a list so Terraform can delete it later.
+- Roxy-WI omits Tools settings from [Keepalived status](docs/resources/service_installation.md). Terraform retains the configured values for missing settings and cannot detect external changes to those settings.
 
 ## Roxy-WI 9.2 support
 

@@ -121,7 +121,11 @@ func (c *Client) authenticate(ctx context.Context) error {
 }
 
 func (c *Client) doRequest(ctx context.Context, method, endpoint string, body interface{}) ([]byte, error) {
-	return c.doRequestWithAuthRetry(ctx, method, endpoint, body, true)
+	resp, err := c.doRequestWithAuthRetry(ctx, method, endpoint, body, true)
+	if err != nil {
+		return nil, err
+	}
+	return resp, nil
 }
 
 func (c *Client) doRequestWithAuthRetry(ctx context.Context, method, endpoint string, body interface{}, retryAuth bool) ([]byte, error) {
@@ -172,7 +176,12 @@ func (c *Client) doRequestWithAuthRetry(ctx context.Context, method, endpoint st
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &APIError{StatusCode: resp.StatusCode, Method: method, URL: requestURL}
+		apiErr := &APIError{StatusCode: resp.StatusCode, Method: method, URL: requestURL}
+		// Only the SSH host key handshake needs a conflict body. Keep it out of APIError.
+		if resp.StatusCode == http.StatusConflict {
+			return respBody, apiErr
+		}
+		return nil, apiErr
 	}
 
 	return respBody, nil

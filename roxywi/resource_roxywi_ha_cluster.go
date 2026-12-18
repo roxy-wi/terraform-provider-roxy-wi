@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -144,8 +143,8 @@ func resourceHaClusterCreate(ctx context.Context, d *schema.ResourceData, m inte
 	defer cancel()
 	client := m.(*Config).Client
 
-	description := strings.ReplaceAll(d.Get(DescriptionField).(string), "'", "")
-	name := strings.ReplaceAll(d.Get(NameField).(string), "'", "")
+	description := d.Get(DescriptionField).(string)
+	name := d.Get(NameField).(string)
 
 	services := d.Get(ServicesField).([]interface{})
 	servicesMap := make(map[string]map[string]interface{})
@@ -221,7 +220,10 @@ func resourceHaClusterRead(ctx context.Context, d *schema.ResourceData, m interf
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	serversResult := parseServersResult(servers)
+	serversResult, err := parseServersResult(servers)
+	if err != nil {
+		return diag.FromErr(err)
+	}
 
 	descriptionValue, err := apiString(result, DescriptionField)
 	if err != nil {
@@ -252,15 +254,15 @@ func resourceHaClusterRead(ctx context.Context, d *schema.ResourceData, m interf
 		return diag.FromErr(err)
 	}
 
-	description := strings.ReplaceAll(descriptionValue, "'", "")
-	name := strings.ReplaceAll(nameValue, "'", "")
+	description := unquoteAPIString(descriptionValue)
+	name := unquoteAPIString(nameValue)
 
 	state := map[string]interface{}{
 		DescriptionField:    description,
 		NameField:           name,
 		ReturnToMasterField: returnToMaster,
 		ServersField:        serversResult,
-		ServicesField:       servicesList,
+		ServicesField:       orderedHAServices(servicesList, d.Get(ServicesField).([]interface{})),
 		SynFloodField:       synFlood,
 		UseSrcField:         useSource,
 		VIPField:            vip,
@@ -273,6 +275,29 @@ func resourceHaClusterRead(ctx context.Context, d *schema.ResourceData, m interf
 	}
 
 	return nil
+}
+
+// The API returns a map including disabled defaults. Keep the order of the
+// Terraform blocks and surface any additional services enabled out of band.
+func orderedHAServices(services []map[string]interface{}, previous []interface{}) []map[string]interface{} {
+	byName := make(map[string]map[string]interface{}, len(services))
+	for _, service := range services {
+		byName[service[NameField].(string)] = service
+	}
+	ordered := make([]map[string]interface{}, 0, len(services))
+	for _, block := range previous {
+		name := block.(map[string]interface{})[NameField].(string)
+		if service, ok := byName[name]; ok {
+			ordered = append(ordered, service)
+			delete(byName, name)
+		}
+	}
+	for _, service := range services {
+		if _, ok := byName[service[NameField].(string)]; ok && service[EnabledField] == true {
+			ordered = append(ordered, service)
+		}
+	}
+	return ordered
 }
 
 func flattenHAServices(value interface{}) ([]map[string]interface{}, error) {
@@ -313,8 +338,8 @@ func resourceHaClusterUpdate(ctx context.Context, d *schema.ResourceData, m inte
 	client := m.(*Config).Client
 	id := d.Id()
 
-	description := strings.ReplaceAll(d.Get(DescriptionField).(string), "'", "")
-	name := strings.ReplaceAll(d.Get(NameField).(string), "'", "")
+	description := d.Get(DescriptionField).(string)
+	name := d.Get(NameField).(string)
 
 	services := d.Get(ServicesField).([]interface{})
 	servicesMap := make(map[string]map[string]interface{})

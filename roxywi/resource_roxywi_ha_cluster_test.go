@@ -26,3 +26,31 @@ func TestFlattenHAServicesRejectsUnexpectedShape(t *testing.T) {
 		t.Fatal("expected unexpected services shape to fail")
 	}
 }
+
+func TestOrderedHAServices(t *testing.T) {
+	services := []map[string]interface{}{
+		{NameField: "apache", EnabledField: false},
+		{NameField: "haproxy", EnabledField: true},
+		{NameField: "nginx", EnabledField: false},
+	}
+	got := orderedHAServices(services, []interface{}{services[2], services[1]})
+	if len(got) != 2 || got[0][NameField] != "nginx" || got[1][NameField] != "haproxy" {
+		t.Fatalf("configuration order or disabled defaults changed: %v", got)
+	}
+	got = orderedHAServices(services, nil)
+	if len(got) != 1 || got[0][NameField] != "haproxy" {
+		t.Fatalf("expected enabled service on import: %v", got)
+	}
+}
+
+func TestInvalidHAServerReturnsError(t *testing.T) {
+	for _, server := range []map[string]interface{}{
+		{IDField: 1, MasterField: true},
+		{IDField: 1, EthField: "eth0", MasterField: 2},
+		{IDField: nil, EthField: "eth0", MasterField: 0},
+	} {
+		if _, err := parseServersResult([]map[string]interface{}{server}); err == nil {
+			t.Errorf("accepted invalid server: %v", server)
+		}
+	}
+}

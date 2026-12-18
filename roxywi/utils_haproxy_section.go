@@ -24,17 +24,26 @@ func parseServersList(configList []interface{}) []map[string]interface{} {
 	return configs
 }
 
-func parseServersResult(config []map[string]interface{}) []interface{} {
-	var configList []interface{}
-	for _, c := range config {
-		configList = append(configList, map[string]interface{}{
-			EthField:    c[EthField].(string),
-			IDField:     intFromInterface(c[IDField]),
-			MasterField: c[MasterField],
-		})
+func parseServersResult(config []map[string]interface{}) ([]map[string]interface{}, error) {
+	servers := make([]map[string]interface{}, 0, len(config))
+	for i, server := range config {
+		id, err := apiInt(server, IDField)
+		if err != nil {
+			return nil, fmt.Errorf("HA server %d: %w", i, err)
+		}
+		eth, err := apiString(server, EthField)
+		if err != nil {
+			return nil, fmt.Errorf("HA server %d: %w", i, err)
+		}
+		master, err := apiBool(server, MasterField)
+		if err != nil {
+			return nil, fmt.Errorf("HA server %d: %w", i, err)
+		}
+		servers = append(servers, map[string]interface{}{IDField: id, EthField: eth, MasterField: master})
 	}
-	return configList
+	return servers, nil
 }
+
 func parsePeersConfigList(configList []interface{}) []map[string]interface{} {
 	var configs []map[string]interface{}
 	for _, config := range configList {

@@ -1,4 +1,4 @@
 import {
   to = roxywi_haproxy_list.example
-  id = "<group_id>-<color>-<list_name>.lst"
+  id = "1-white-example.lst|127.0.0.1"
 }

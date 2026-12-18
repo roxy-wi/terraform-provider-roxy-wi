@@ -10,6 +10,12 @@ description: |-
 
 This resource manages server entries in Roxy-WI. It allows you to define servers with specific credentials, group associations, IP addresses, and other configurations.
 
+## SSH host key confirmation
+
+Roxy-WI 10.1 asks for confirmation when creating a physical server or changing its SSH port. Obtain the expected OpenSSH SHA256 fingerprint from a trusted source such as the server console. Supply it through `TF_VAR_ssh_host_key_fingerprint` in the example below. The provider verifies the target and fingerprint before sending a single confirmation. The temporary confirmation token stays out of Terraform state.
+
+To confirm a replacement key on an existing server, verify the new fingerprint and update this argument. Removing the argument leaves the previously approved key in Roxy-WI. Older APIs that do not request confirmation can omit the argument.
+
 ## Example Usage
 
 ```terraform
@@ -17,6 +23,11 @@ provider "roxywi" {
   base_url = "https://..."
   login    = "test"
   password = "testpass"
+}
+
+variable "ssh_host_key_fingerprint" {
+  description = "Trusted OpenSSH SHA256 fingerprint of the server host key"
+  type        = string
 }
 
 resource "roxywi_server" "example" {
@@ -27,6 +38,8 @@ resource "roxywi_server" "example" {
   hostname    = "d-infra-redis01"
   ip          = "192.168.1.101"
   port        = 5673
+
+  ssh_host_key_fingerprint = var.ssh_host_key_fingerprint
 }
 ```
 
@@ -44,6 +57,7 @@ resource "roxywi_server" "example" {
 
 - `description` (String) Description of the server.
 - `enabled` (Boolean) Enabled state of the server.
+- `ssh_host_key_fingerprint` (String) Trusted host key fingerprint in OpenSSH `SHA256:` format without padding.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only

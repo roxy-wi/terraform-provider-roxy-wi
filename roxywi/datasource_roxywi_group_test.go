@@ -40,16 +40,16 @@ func TestDataSourceGroupReadByName(t *testing.T) {
 		}
 		writeTestJSON(t, w, []map[string]interface{}{
 			{"group_id": 5, NameField: "other", DescriptionField: "Other"},
-			{"group_id": 8, NameField: "database", DescriptionField: "Database servers"},
+			{"group_id": 8, NameField: `'database team'`, DescriptionField: `'Team'"'"'s servers'`},
 		})
 	})
-	d := schema.TestResourceDataRaw(t, dataSourceGroup().Schema, map[string]interface{}{NameField: "database"})
+	d := schema.TestResourceDataRaw(t, dataSourceGroup().Schema, map[string]interface{}{NameField: "database team"})
 
 	diagnostics := dataSourceGroupRead(context.Background(), d, config)
 	if diagnostics.HasError() {
 		t.Fatalf("dataSourceGroupRead returned diagnostics: %v", diagnostics)
 	}
-	if d.Id() != "8" || d.Get(DescriptionField) != "Database servers" {
+	if d.Id() != "8" || d.Get(NameField) != "database team" || d.Get(DescriptionField) != "Team's servers" {
 		t.Fatalf("unexpected group state: id=%q description=%#v", d.Id(), d.Get(DescriptionField))
 	}
 }

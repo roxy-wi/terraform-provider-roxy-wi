@@ -87,13 +87,13 @@ func resourceGroupRead(ctx context.Context, d *schema.ResourceData, m interface{
 	}
 
 	if name, ok := result[NameField].(string); ok {
-		if err := d.Set(NameField, name); err != nil {
+		if err := d.Set(NameField, unquoteAPIString(name)); err != nil {
 			return diag.Errorf("set Terraform state: %v", err)
 		}
 	}
 
 	if description, ok := result[DescriptionField].(string); ok {
-		if err := d.Set(DescriptionField, description); err != nil {
+		if err := d.Set(DescriptionField, unquoteAPIString(description)); err != nil {
 			return diag.Errorf("set Terraform state: %v", err)
 		}
 	}
@@ -105,9 +105,9 @@ func resourceGroupUpdate(ctx context.Context, d *schema.ResourceData, m interfac
 	client := m.(*Config).Client
 	id := d.Id()
 
-	requestBody := map[string]string{NameField: d.Get(NameField).(string)}
-	if d.HasChange(DescriptionField) {
-		requestBody[DescriptionField] = d.Get(DescriptionField).(string)
+	requestBody := map[string]string{
+		NameField:        d.Get(NameField).(string),
+		DescriptionField: d.Get(DescriptionField).(string),
 	}
 
 	_, err := client.doRequest(ctx, "PUT", fmt.Sprintf("/api/group/%s", id), requestBody)

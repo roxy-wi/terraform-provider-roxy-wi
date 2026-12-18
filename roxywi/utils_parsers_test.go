@@ -58,10 +58,10 @@ func TestHAProxySectionParsers(t *testing.T) {
 	if len(servers) != 1 || servers[0][MasterField] != 1 {
 		t.Fatalf("unexpected servers payload: %#v", servers)
 	}
-	serverState := parseServersResult([]map[string]interface{}{{
+	serverState, err := parseServersResult([]map[string]interface{}{{
 		EthField: "eth0", IDField: float64(7), MasterField: float64(1),
 	}})
-	if len(serverState) != 1 || serverState[0].(map[string]interface{})[IDField] != 7 {
+	if err != nil || len(serverState) != 1 || serverState[0][IDField] != 7 || serverState[0][MasterField] != true {
 		t.Fatalf("unexpected servers state: %#v", serverState)
 	}
 

@@ -9,7 +9,7 @@ docs: docs_fmt
 	tfplugindocs generate --tf-version=1.9.7 --provider-name=roxywi
 
 build:
-	go build -o bin/terraform-provider-roxywi
+	go build -o bin/terraform-provider-roxy-wi
 
 test:
 	go test ./...

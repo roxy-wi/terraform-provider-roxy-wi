@@ -11,6 +11,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+// Roxy-WI serializes EscapedString fields with Python's shlex.quote.
+// Undo one pair of outer quotes and preserve apostrophes within the value.
+func unquoteAPIString(value string) string {
+	if len(value) < 2 || value[0] != '\'' || value[len(value)-1] != '\'' {
+		return value
+	}
+	return strings.ReplaceAll(value[1:len(value)-1], `'"'"'`, "'")
+}
+
 func boolToInt(b bool) int {
 	if b {
 		return 1

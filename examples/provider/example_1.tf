@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     roxywi = {
-      source = "Roxy-wi/roxywi"
+      source = "roxy-wi/roxy-wi"
     }
   }
 }
